@@ -10,6 +10,8 @@ from tenacity import (
     before_sleep_log,
 )
 
+from application.error.result import Result
+
 logger = logging.getLogger(__name__)
 
 _REINTENTOS_IMAGEN = retry(
@@ -20,23 +22,36 @@ _REINTENTOS_IMAGEN = retry(
     reraise=True,
 )
 
-token = os.getenv("TOKEN_WH")
-
 
 class DescargarImagenService:
     def __init__(self):
+        # Token leído en runtime para garantizar que el .env ya está cargado
+        token = os.getenv("TOKEN_WH")
         self.uri = "https://gate.whapi.cloud/media/"
         self.headers = {"Authorization": f"Bearer {token}"}
 
-    async def descargar_imagen(self, imagen_id: str) -> bytes | None:
+    async def descargar_imagen(self, imagen_id: str) -> Result[bytes]:
+        """
+        Descarga la imagen e informa el resultado con el patrón Result.
+
+        Returns:
+            Result.ok(bytes)  → descarga exitosa
+            Result.fail(msg)  → fallo esperado (404, timeouts agotados, etc.)
+
+        TODO: Al integrar New Relic, emitir notice_error en el bloque fail
+              con el image_id y el motivo para trazabilidad en el dashboard.
+        """
         try:
-            return await self._descargar_imagen_con_reintento(imagen_id)
+            data = await self._descargar_imagen_con_reintento(imagen_id)
+            if data is None:
+                return Result.fail(f"HTTP no-200 para image_id={imagen_id!r}")
+            return Result.ok(data)
         except (httpx.ReadTimeout, httpx.ConnectError, httpx.ConnectTimeout) as exc:
             logger.error(
                 "No se pudo descargar la imagen %s tras varios reintentos: %s",
                 imagen_id, exc,
             )
-            return None
+            return Result.fail(f"Timeout/conexión tras reintentos para image_id={imagen_id!r}: {exc}")
 
     @_REINTENTOS_IMAGEN
     async def _descargar_imagen_con_reintento(self, image_id: str) -> bytes | None:

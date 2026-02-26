@@ -8,6 +8,10 @@ pytesseract==0.3.13
 Pillow==11.2.1
 numpy==2.2.5
 
+# HTTP (descarga de imágenes desde whapi.cloud)
+httpx==0.28.1
+tenacity==9.1.2
+
 # Base de datos
 sqlalchemy==2.0.46
 psycopg2-binary==2.9.11
