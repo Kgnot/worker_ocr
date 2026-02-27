@@ -5,6 +5,6 @@ class FuenteDatosExtraidos(Enum):
     """
     Enum para representar las fuentes de datos extraídos.
     """
-    VISION = "vision"
-    PLN = "pln"
-    MIXTO = "mixto"
+    VISION = "VISION"
+    PLN = "PLN"
+    MIXTO = "MIXTO"
