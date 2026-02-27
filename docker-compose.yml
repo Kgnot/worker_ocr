@@ -1,0 +1,12 @@
+version: "3.9"
+
+services:
+
+  worker-ocr:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: worker-ocr:latest
+    restart: unless-stopped
+    env_file:
+      - .env

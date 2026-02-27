@@ -1,0 +1,24 @@
+# Entorno virtual local
+.venv/
+
+# Variables de entorno — se montan en runtime, nunca deben entrar a la imagen
+.env
+.env.*
+
+# Cache de Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Control de versiones
+.git/
+.gitignore
+
+# Herramientas de desarrollo
+.idea/
+.vscode/
+
+# Scripts de despliegue (no necesarios en la imagen)
+deploy.sh
+

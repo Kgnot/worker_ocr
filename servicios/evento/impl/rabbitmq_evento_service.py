@@ -10,18 +10,21 @@ from servicios.evento.i.mensaje_handler import MensajeHandler
 
 logger = logging.getLogger(__name__)
 
+_BACKOFF_BASE    = 2      # segundos base para backoff exponencial
+_BACKOFF_MAX     = 60     # tope máximo entre reintentos
+_BACKOFF_FACTOR  = 2      # multiplicador exponencial
+
 
 class RabbitMQEventoService(EventoService):
     """
-    gestión del ciclo de vida de la conexión RabbitMQ.
+    Gestión del ciclo de vida de la conexión RabbitMQ.
+    Reconexión indefinida con backoff exponencial con tope.
     """
-
-    _RETRY_COUNT = 0
-    _MAX_RETRIES = 10
-    _RABBITMQ_URL = os.getenv("RABBITMQ_URL")
 
     def __init__(self):
         self._connection: AbstractRobustConnection | None = None
+        self._rabbitmq_url: str = os.getenv("RABBITMQ_URL")
+        self._retry_count: int = 0                          # instancia, no clase
 
     @property
     def connection(self) -> AbstractRobustConnection:
@@ -30,29 +33,30 @@ class RabbitMQEventoService(EventoService):
         return self._connection
 
     async def connect(self) -> None:
-        while self._RETRY_COUNT < self._MAX_RETRIES:
-            logger.info("Intentando conectar a RabbitMQ (intento %d/%d)", self._RETRY_COUNT + 1, self._MAX_RETRIES)
+        """
+        Intenta conectar indefinidamente con backoff exponencial.
+        2s → 4s → 8s → 16s → 32s → 60s → 60s → 60s ...
+        No tiene límite de reintentos — si RabbitMQ vuelve, el worker se recupera solo.
+        """
+        while True:
+            logger.info("Intentando conectar a RabbitMQ (intento %d)", self._retry_count + 1)
             try:
                 self._connection = await connect_robust(
-                    self._RABBITMQ_URL,
+                    self._rabbitmq_url,
                     timeout=60,
                     heartbeat=60,
-                    fail_fast=True,
-                    connection_attempts=5,
-                    retry_delay=5,
                 )
+                self._retry_count = 0   # resetear en conexión exitosa
                 logger.info("Conexión a RabbitMQ establecida")
                 return
-            except Exception as e:
-                logger.error("Error al conectar a RabbitMQ: %s", e)
-                self._RETRY_COUNT += 1
-                if self._RETRY_COUNT < self._MAX_RETRIES:
-                    wait_time = 10 * self._RETRY_COUNT
-                    logger.info("Reintentando en %d segundos...", wait_time)
-                    await asyncio.sleep(wait_time)
-                else:
-                    logger.critical("No se pudo conectar a RabbitMQ después de %d intentos", self._MAX_RETRIES)
-                    raise
+            except Exception as exc:
+                self._retry_count += 1
+                wait = min(_BACKOFF_BASE * (_BACKOFF_FACTOR ** (self._retry_count - 1)), _BACKOFF_MAX)
+                logger.error(
+                    "Error al conectar a RabbitMQ: %s — reintentando en %ds (intento %d)",
+                    exc, wait, self._retry_count,
+                )
+                await asyncio.sleep(wait)
 
     async def suscribir(self, handler: MensajeHandler) -> None:
         from servicios.evento.impl.rabbitmq_consumer import RabbitMQConsumer

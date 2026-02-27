@@ -79,3 +79,8 @@ Thumbs.db
 # =========================
 *.http
 *.rest
+
+# ===
+# Docker
+# ===
+docker-compose.override.yml
