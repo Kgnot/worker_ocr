@@ -13,3 +13,17 @@ class ImagenNoDisponibleError(Exception):
         self.motivo = motivo
         super().__init__(f"Imagen no disponible | image_id={image_id!r} motivo={motivo!r}")
 
+
+class DatosExtraidosNoEncontradoError(Exception):
+    """
+    Se lanza cuando el registro DatosExtraidos referenciado en el payload
+    no existe en la base de datos.
+    Es un error de negocio no recuperable: reencolar no tiene sentido.
+    """
+
+    def __init__(self, id_datos_extraidos: str) -> None:
+        self.id_datos_extraidos = id_datos_extraidos
+        super().__init__(f"DatosExtraidos no encontrado | id={id_datos_extraidos!r}")
+
+
+

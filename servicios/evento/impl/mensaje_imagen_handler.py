@@ -4,7 +4,7 @@ import logging
 import sqlalchemy.exc
 from aio_pika import IncomingMessage
 
-from application.error.exceptions import ImagenNoDisponibleError
+from application.error.exceptions import ImagenNoDisponibleError, DatosExtraidosNoEncontradoError
 from dto.payload_message import PayloadMessage
 from entidad_orm.datos_extraidos_fuente import FuenteDatosExtraidos
 from servicios.evento.i.mensaje_handler import MensajeHandler
@@ -21,12 +21,13 @@ class MensajeImagenHandler(MensajeHandler):
         try:
             body = json.loads(message.body.decode("utf-8"))
             payload = PayloadMessage(
-                id_conversacion=body["id_conversacion"],
+                id_datos_extraidos=body["id_datos_extraidos"],
                 fuente=FuenteDatosExtraidos[body.get("fuente", "VISION")],
                 mensaje_texto=body.get("mensaje_texto", ""),
                 image_id=body.get("image_id", ""),
                 caption=body.get("caption", ""),
             )
+            logger.debug("Procesando mensaje imagen | payload=%s", payload)
             await self._use_case.ejecutar(payload)
             await message.ack()
 
@@ -43,6 +44,16 @@ class MensajeImagenHandler(MensajeHandler):
             logger.warning(
                 "Imagen no disponible, mensaje descartado | image_id=%s motivo=%s",
                 e.image_id, e.motivo,
+            )
+            await message.ack()
+
+        except DatosExtraidosNoEncontradoError as e:
+            # El registro referenciado no existe en la DB: el evento llegó huérfano.
+            # No es recuperable reencolando. Se descarta con ack.
+            # TODO: Al integrar New Relic, emitir notice_error aquí con e.id_datos_extraidos.
+            logger.error(
+                "Registro DatosExtraidos no encontrado, mensaje descartado | id=%s",
+                e.id_datos_extraidos,
             )
             await message.ack()
 

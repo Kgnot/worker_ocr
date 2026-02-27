@@ -14,7 +14,7 @@ class PipelineContexto:
     """
 
     # ── Entrada (desde PayloadMessage) ────────────────────────────────────────
-    id_conversacion: str
+    id_datos_extraidos: str
     image_id: str
     fuente: FuenteDatosExtraidos
     caption: str = ""

@@ -25,13 +25,13 @@ class ProcesarImagenPipeline(ProcesarImagenUseCase):
 
     async def ejecutar(self, payload: PayloadMessage) -> None:
         logger.info(
-            "Iniciando pipeline de imagen | conversacion=%s image_id=%s",
-            payload.id_conversacion,
+            "Iniciando pipeline de imagen | datos_extraidos=%s image_id=%s",
+            payload.id_datos_extraidos,
             payload.image_id,
         )
 
         contexto = PipelineContexto(
-            id_conversacion=payload.id_conversacion,
+            id_datos_extraidos=payload.id_datos_extraidos,
             image_id=payload.image_id,
             fuente=payload.fuente,
             caption=payload.caption,
@@ -40,6 +40,6 @@ class ProcesarImagenPipeline(ProcesarImagenUseCase):
         await self._pipeline.ejecutar(contexto)
 
         logger.info(
-            "Pipeline completado | conversacion=%s",
-            payload.id_conversacion,
+            "Pipeline completado | datos_extraidos=%s",
+            payload.id_datos_extraidos,
         )
