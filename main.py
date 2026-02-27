@@ -8,6 +8,7 @@ from application.steps.descargar_imagen_step import DescargarImagenStep
 from application.steps.ocr_step import OcrStep
 from application.steps.persistir_datos_step import PersistirDatosStep
 from repositorio.datos_extraidos_repositorio import DatosExtraidosRepositorio
+from servicios.datos_extraidos.impl.datos_extraidos_service_impl import DatosExtraidosServiceImpl
 from servicios.evento.impl.mensaje_imagen_handler import MensajeImagenHandler
 from servicios.evento.impl.rabbitmq_evento_service import RabbitMQEventoService
 from servicios.imagen.descargar_imagen_service import DescargarImagenService
@@ -24,10 +25,13 @@ async def main() -> None:
     logger.info("Iniciando worker OCR | profile=%s", settings.profile)
 
     # ── Dependencias de dominio ────────────────────────────────────────────────
+    repositorio = DatosExtraidosRepositorio()
+    datos_extraidos_service = DatosExtraidosServiceImpl(repositorio)
+
     use_case = ProcesarImagenPipeline(steps=[
         DescargarImagenStep(DescargarImagenService()),
         OcrStep(OcrCajeroService()),
-        PersistirDatosStep(DatosExtraidosRepositorio()),
+        PersistirDatosStep(datos_extraidos_service),
     ])
 
     # ── Infraestructura de eventos ─────────────────────────────────────────────
